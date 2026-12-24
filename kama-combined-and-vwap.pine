@@ -1,0 +1,76 @@
+//@version=6
+indicator("KAMA + VWAP — Combined", "KAMA+VWAP", true, timeframe = "", timeframe_gaps = true)
+
+import TradingView/ta/11 as TVta
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// KAMA 1 — 10 / 2 / 30 (faster)
+// ═══════════════════════════════════════════════════════════════════════════════
+float source1  = input.source(close, "Source",      group = "KAMA 1 (10/2/30)")
+int   erLen1   = input.int(10,       "ER Length",   group = "KAMA 1 (10/2/30)", minval = 1)
+int   fastLen1 = input.int(2,        "Fast Length", group = "KAMA 1 (10/2/30)", minval = 1)
+int   slowLen1 = input.int(30,       "Slow Length", group = "KAMA 1 (10/2/30)", minval = 1)
+color color1   = input.color(color.new(#ab47bc, 0), "Color", group = "KAMA 1 (10/2/30)")
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// KAMA 2 — 10 / 5 / 50 (slower)
+// ═══════════════════════════════════════════════════════════════════════════════
+float source2  = input.source(close, "Source",      group = "KAMA 2 (10/5/50)")
+int   erLen2   = input.int(10,       "ER Length",   group = "KAMA 2 (10/5/50)", minval = 1)
+int   fastLen2 = input.int(5,        "Fast Length", group = "KAMA 2 (10/5/50)", minval = 1)
+int   slowLen2 = input.int(50,       "Slow Length", group = "KAMA 2 (10/5/50)", minval = 1)
+color color2   = input.color(color.new(#e65100, 0), "Color", group = "KAMA 2 (10/5/50)")
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// VWAP
+// ═══════════════════════════════════════════════════════════════════════════════
+VWAP_GROUP  = "VWAP settings"
+
+hideonDWM  = input(false, "Hide VWAP on 1D or above", group = VWAP_GROUP, display = display.none)
+var anchor = input.string("Session", "Anchor period",
+     options = ["Session", "Week", "Month", "Quarter", "Year", "Decade", "Century", "Earnings", "Dividends", "Splits"],
+     group = VWAP_GROUP)
+src    = input(hlc3, "Source", group = VWAP_GROUP, display = display.none)
+offset = input.int(0, "Offset", group = VWAP_GROUP, display = display.none)
+
+cumVolume = ta.cum(volume)
+if barstate.islast and cumVolume == 0
+    runtime.error("No volume is provided by the data vendor.")
+
+isNewPeriod = switch anchor
+    "Earnings"  =>
+        new_earnings_actual       = request.earnings(syminfo.tickerid, earnings.actual,       barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol = true)
+        new_earnings_standardized = request.earnings(syminfo.tickerid, earnings.standardized, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol = true)
+        not na(new_earnings_actual) or not na(new_earnings_standardized)
+    "Dividends" =>
+        new_dividends = request.dividends(syminfo.tickerid, dividends.gross, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol = true)
+        not na(new_dividends)
+    "Splits"    =>
+        new_split = request.splits(syminfo.tickerid, splits.denominator, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol = true)
+        not na(new_split)
+    "Session"   => timeframe.change("D")
+    "Week"      => timeframe.change("W")
+    "Month"     => timeframe.change("M")
+    "Quarter"   => timeframe.change("3M")
+    "Year"      => timeframe.change("12M")
+    "Decade"    => timeframe.change("12M") and year % 10  == 0
+    "Century"   => timeframe.change("12M") and year % 100 == 0
+    => false
+
+isEsdAnchor = anchor == "Earnings" or anchor == "Dividends" or anchor == "Splits"
+if na(src[1]) and not isEsdAnchor
+    isNewPeriod := true
+
+float vwapValue = na
+
+if not (hideonDWM and timeframe.isdwm)
+    [_vwap, _, _] = ta.vwap(src, isNewPeriod, 1)
+    vwapValue    := _vwap
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PLOTS
+// ═══════════════════════════════════════════════════════════════════════════════
+plot(TVta.kama(source1, erLen1, fastLen1, slowLen1), "KAMA 1", color1, linewidth = 2)
+plot(TVta.kama(source2, erLen2, fastLen2, slowLen2), "KAMA 2", color2, linewidth = 2)
+
+plot(vwapValue, "VWAP", color = #5b9cf6, linewidth = 3, offset = offset)

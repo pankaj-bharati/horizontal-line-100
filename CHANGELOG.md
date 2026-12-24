@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased] — 1.2.0
+
+### Added
+
+- **KAMA + VWAP combined script** (`kama-combined-and-vwap.pine`) — new indicator file combining two KAMA instances and a full VWAP into a single overlay.
+- **KAMA 1 (10/2/30)** — faster Kaufman Adaptive Moving Average; color `#ab47bc`, 2 px, fully configurable ER/fast/slow lengths and source.
+- **KAMA 2 (10/5/50)** — slower Kaufman Adaptive Moving Average; color `#e65100`, 2 px, independently configurable.
+- **VWAP** — anchored VWAP using the native TradingView implementation; supports all anchor periods (Session, Week, Month, Quarter, Year, Decade, Century, Earnings, Dividends, Splits); color `#5b9cf6`, 3 px. Hides on daily-and-above timeframes when toggled.
+
+---
+
 ## [Unreleased] — 1.1.0
 
 ### Added
