@@ -21,17 +21,17 @@ selectedprice2 = roundOfPrice + (incval / 2)
 marginValue       = input.int(title = 'Up/Down Value',       defval = 20)
 lineWidth         = input.int(title = 'Line width',           defval = 2)
 marginLineWidth   = input.int(title = 'Margin Line Width',    defval = 1)
-midLineWidth      = input.int(title = 'Mid Line Width',       defval = 1)
+midLineWidth      = input.int(title = 'Mid Line Width',       defval = 2)
 colour            = input.color(color.new(#673AB7, 0),  'Line Colour')
 marginLineColor   = input.color(color.new(color.orange, 0), 'Margin Line Colour')
 marginLineMiddleColor = input.color(color.new(#26C6DA, 0), 'Margin Mid Line Colour')
 
-midLine = input.bool(true, 'Show Mid Line')
-line80  = input.bool(true, 'Show 80 Line')
-line20  = input.bool(true, 'Show 20 Line')
+midLine = input.bool(false, 'Show Mid Line')
+line80  = input.bool(false, 'Show 80 Line')
+line20  = input.bool(false, 'Show 20 Line')
 
 // ── Label controls ──────────────────────────────────────────────────────────
-showLabels   = input.bool(true,  'Show Labels')
+showLabels   = input.bool(false,  'Show Labels')
 labelOffset  = input.int(title = 'Label Offset', defval = 10)
 // ───────────────────────────────────────────────────────────────────────────
 
@@ -78,7 +78,9 @@ if barstate.islast
             // ── Labels for main lines ─────────────────────────────────────────
             if showLabels
                 array.push(mainAboveLabels,
-                     label.new(n + labelOffset, mainAbove,
+                     label.new(
+                          x         = n + labelOffset,
+                          y         = mainAbove,
                           text      = str.tostring(mainAbove, format.mintick),
                           xloc      = xloc.bar_index,
                           yloc      = yloc.price,
@@ -89,7 +91,9 @@ if barstate.islast
                 // Skip duplicate label when above == below (i == 0, centre line)
                 if mainAbove != mainBelow
                     array.push(mainBelowLabels,
-                         label.new(n + labelOffset, mainBelow,
+                         label.new(
+                              x         = n + labelOffset,
+                              y         = mainBelow,
                               text      = str.tostring(mainBelow, format.mintick),
                               xloc      = xloc.bar_index,
                               yloc      = yloc.price,
@@ -117,7 +121,9 @@ if barstate.islast
                 // ── Labels for mid lines ──────────────────────────────────────
                 if showLabels
                     array.push(midAboveLabels,
-                         label.new(n + labelOffset, mid2Above,
+                         label.new(
+                              x         = n + labelOffset,
+                              y         = mid2Above,
                               text      = str.tostring(mid2Above, format.mintick),
                               xloc      = xloc.bar_index,
                               yloc      = yloc.price,
@@ -127,7 +133,9 @@ if barstate.islast
                               size      = size.small))
                     if mid2Above != mid2Below
                         array.push(midBelowLabels,
-                             label.new(n + labelOffset, mid2Below,
+                             label.new(
+                                  x         = n + labelOffset,
+                                  y         = mid2Below,
                                   text      = str.tostring(mid2Below, format.mintick),
                                   xloc      = xloc.bar_index,
                                   yloc      = yloc.price,
@@ -178,7 +186,9 @@ if barstate.islast
     if showOpen
         openLine  := line.new(x1 = bar_index - 500, y1 = dailyOpen, x2 = bar_index, y2 = dailyOpen, extend = extend.right, color = color.green, width = 2)
         if showLabels
-            openLabel := label.new(bar_index, dailyOpen,
+            openLabel := label.new(
+                 x         = bar_index,
+                 y         = dailyOpen,
                  text      = str.tostring(dailyOpen, format.mintick) + ' D-Open',
                  xloc      = xloc.bar_index,
                  yloc      = yloc.price,
@@ -191,7 +201,9 @@ if barstate.islast
     if showClose
         closeLine  := line.new(x1 = bar_index - 500, y1 = dailyClose, x2 = bar_index, y2 = dailyClose, extend = extend.right, color = color.red, width = 2)
         if showLabels
-            closeLabel := label.new(bar_index, dailyClose,
+            closeLabel := label.new(
+                 x         = bar_index,
+                 y         = dailyClose,
                  text      = str.tostring(dailyClose, format.mintick) + ' D-Close',
                  xloc      = xloc.bar_index,
                  yloc      = yloc.price,
@@ -204,7 +216,9 @@ if barstate.islast
     if showHigh
         highLine  := line.new(x1 = bar_index - 500, y1 = dailyHigh, x2 = bar_index, y2 = dailyHigh, extend = extend.right, color = color.maroon, width = 2)
         if showLabels
-            highLabel := label.new(bar_index, dailyHigh,
+            highLabel := label.new(
+                 x         = bar_index,
+                 y         = dailyHigh,
                  text      = str.tostring(dailyHigh, format.mintick) + ' D-High',
                  xloc      = xloc.bar_index,
                  yloc      = yloc.price,
@@ -217,7 +231,9 @@ if barstate.islast
     if showLow
         lowLine  := line.new(x1 = bar_index - 500, y1 = dailyLow, x2 = bar_index, y2 = dailyLow, extend = extend.right, color = color.maroon, width = 2)
         if showLabels
-            lowLabel := label.new(bar_index, dailyLow,
+            lowLabel := label.new(
+                 x         = bar_index,
+                 y         = dailyLow,
                  text      = str.tostring(dailyLow, format.mintick) + ' D-Low',
                  xloc      = xloc.bar_index,
                  yloc      = yloc.price,

@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.1.0] – 2025-07-25
+
+### Fixed
+
+- **`label.new()` argument style** — all 10 calls across the script were using mixed positional and named arguments (`label.new(x, y, text = ..., ...)`). Converted every call to fully named arguments (`label.new(x = ..., y = ..., text = ..., ...)`) to resolve the *"Too many arguments, expected at most 13"* warning raised by Pine Script linters and editor extensions.
+
+---
+
 ## [1.0.0] – 2025-01-01
 
 ### Added
