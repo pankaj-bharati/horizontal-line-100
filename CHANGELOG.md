@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased] — 1.3.1
+
+### Changed
+
+- **Fire Strategy refactor** — consolidated all inputs into two named groups (`First Candle Levels`, `VWAP Settings`); merged the two separate gap detection blocks into a single `if / else if` branch since gap up and gap down are mutually exclusive.
+- **Comments** — added explanations for why `high[1]` gives the previous session boundary, why `na(candleHigh)` locks to the first qualifying candle, the ESD anchor edge case, and VWAP as a directional bias filter.
+- **Dead code removed** — dropped redundant `if not na()` guards before `line.delete` and `box.delete`; renamed `src` to `vwapSrc` to avoid shadowing Pine's built-in identifier.
+- **VWAP plot** — increased line width to 2 px for consistency with the rest of the script.
+
+---
+
 ## [Unreleased] — 1.3.0
 
 ### Added
