@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased] — 1.3.0
+
+### Added
+
+- **Fire Strategy** (`fire-strategy.pine`) — gap up/down first-candle levels indicator. Detects whether the market opens above the previous day's high (gap up) or below the previous day's low (gap down), then marks the high and low of the first confirming candle (first red candle on a gap up, first green candle on a gap down) with extend-right lines. Line color, width, and style (solid/dashed/dotted) are all configurable. Includes a built-in anchored VWAP with configurable anchor period.
+
+---
+
 ## [Unreleased] — 1.2.0
 
 ### Added

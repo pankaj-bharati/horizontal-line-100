@@ -1,0 +1,114 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © infotopankaj
+
+//@version=6
+indicator("Gap Up/Down First Candle Levels", overlay=true, max_lines_count=100)
+
+// ─── Inputs ───
+highColorGapUp   = input.color(color.red,   "Gap Up - High Line Color")
+lowColorGapUp    = input.color(color.red, "Gap Up - Low Line Color")
+highColorGapDown = input.color(color.green,  "Gap Down - High Line Color")
+lowColorGapDown  = input.color(color.green,"Gap Down - Low Line Color")
+
+lineWidth  = input.int(2, "Line Width", minval=1, maxval=5)
+styleOpt   = input.string("Solid", "Line Style", options=["Solid","Dashed","Dotted"])
+showLines  = input.bool(true,  "Show Lines")
+
+// Map line style
+lineStyle = switch styleOpt
+    "Solid"  => line.style_solid
+    "Dashed" => line.style_dashed
+    => line.style_dotted
+
+// ─── State ───
+var float candleHigh = na
+var float candleLow  = na
+var line hiLine = na
+var line loLine = na
+var string scenario = na   // "GapUp" or "GapDown"
+
+// ─── Detect New Day ───
+newDay = ta.change(time("D")) != 0
+
+if newDay
+    candleHigh := na
+    candleLow  := na
+    scenario   := na
+    // delete old lines
+    if not na(hiLine)
+        line.delete(hiLine)
+        hiLine := na
+    if not na(loLine)
+        line.delete(loLine)
+        loLine := na
+    
+    // check gap-up or gap-down
+    prevHigh = ta.highest(high[1], 1)
+    prevLow  = ta.lowest(low[1], 1)
+
+    if open > prevHigh
+        scenario := "GapUp"
+    else if open < prevLow
+        scenario := "GapDown"
+
+
+// ─── First Candle Detection ───
+// Gap Up → First Red Candle
+if showLines
+    if scenario == "GapUp" and na(candleHigh) and close < open
+        candleHigh := high
+        candleLow  := low
+        hiLine := line.new(bar_index, candleHigh, bar_index+1, candleHigh,xloc=xloc.bar_index, extend=extend.right,color=highColorGapUp, style=lineStyle, width=lineWidth)
+        loLine := line.new(bar_index, candleLow, bar_index+1, candleLow,xloc=xloc.bar_index, extend=extend.right,color=lowColorGapUp, style=lineStyle, width=lineWidth)
+
+// Gap Down → First Green Candle
+if showLines
+    if scenario == "GapDown" and na(candleHigh) and close > open
+        candleHigh := high
+        candleLow  := low
+        hiLine := line.new(bar_index, candleHigh, bar_index+1, candleHigh,xloc=xloc.bar_index, extend=extend.right,color=highColorGapDown, style=lineStyle, width=lineWidth)
+        loLine := line.new(bar_index, candleLow, bar_index+1, candleLow,xloc=xloc.bar_index, extend=extend.right,color=lowColorGapDown, style=lineStyle, width=lineWidth)
+
+
+
+
+// VWap
+hideonDWM = input(false, title="Hide VWAP on 1D or Above", group="VWAP Settings", display = display.data_window)
+var anchor = input.string(defval = "Session", title="Anchor Period",
+ options=["Session", "Week", "Month", "Quarter", "Year", "Decade", "Century", "Earnings", "Dividends", "Splits"], group="VWAP Settings")
+src = input(title = "Source", defval = hlc3, group="VWAP Settings", display = display.data_window)
+offset = input.int(0, title="Offset", group="VWAP Settings", minval=0, display = display.data_window)
+
+
+cumVolume = ta.cum(volume)
+if barstate.islast and cumVolume == 0
+    runtime.error("No volume is provided by the data vendor.")
+
+new_earnings = request.earnings(syminfo.tickerid, earnings.actual, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol=true)
+new_dividends = request.dividends(syminfo.tickerid, dividends.gross, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol=true)
+new_split = request.splits(syminfo.tickerid, splits.denominator, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol=true)
+
+isNewPeriod = switch anchor
+	"Earnings"  => not na(new_earnings)
+	"Dividends" => not na(new_dividends)
+	"Splits"    => not na(new_split)
+	"Session"   => timeframe.change("D")
+	"Week"      => timeframe.change("W")
+	"Month"     => timeframe.change("M")
+	"Quarter"   => timeframe.change("3M")
+	"Year"      => timeframe.change("12M")
+	"Decade"    => timeframe.change("12M") and year % 10 == 0
+	"Century"   => timeframe.change("12M") and year % 100 == 0
+	=> false
+
+isEsdAnchor = anchor == "Earnings" or anchor == "Dividends" or anchor == "Splits"
+if na(src[1]) and not isEsdAnchor
+	isNewPeriod := true
+
+float vwapValue = na
+
+if not (hideonDWM and timeframe.isdwm)
+    [_vwap, _stdevUpper, _] = ta.vwap(src, isNewPeriod, 1)
+	vwapValue := _vwap
+
+plot(vwapValue, title = "VWAP", color = #2962FF, offset = offset)
