@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.3.0] – 2025-07-25
+
+### Changed
+
+- **Script header** — added a structured description block at the top of the file covering what the indicator does, a summary of every feature group, and usage guidance for different instrument types.
+- **Refactor** — consolidated all inputs into a single block at the top of the file (previously split across three locations); removed unused variable declarations (`toadd` alias, `background`, `line1`, `line2`); replaced `for i = 0 to n by 1` with `for i = 0 to n`; switched OHLC `line.new()` calls from named to positional arguments for conciseness.
+- **Comments** — stripped restatement comments and decorative separator lines; kept only comments that explain non-obvious decisions (lookahead rationale, `xloc.bar_time` motivation, CE10235 type constraint, 500-line budget).
+- **`drawPrevDayRangeBox()` call** — fixed *"Too many arguments, expected at most 11, found 16"* compiler error by converting the positional call-site to fully named arguments, resolving the parser ambiguity on multi-line UDF calls.
+
+---
+
+## [1.2.0] – 2025-07-25
+
+### Changed
+
+- **500-level highlight** — main horizontal lines whose price is an exact multiple of 500 are now drawn in red at 3 px width, making key round-number levels stand out from the standard grid lines.
+
+---
+
 ## [1.1.0] – 2025-07-25
 
 ### Fixed
