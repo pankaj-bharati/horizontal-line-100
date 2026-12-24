@@ -1,114 +1,190 @@
-// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © infotopankaj
 
 //@version=6
-indicator("Gap Up/Down First Candle Levels", overlay=true, max_lines_count=100)
 
-// ─── Inputs ───
-highColorGapUp   = input.color(color.red,   "Gap Up - High Line Color")
-lowColorGapUp    = input.color(color.red, "Gap Up - Low Line Color")
-highColorGapDown = input.color(color.green,  "Gap Down - High Line Color")
-lowColorGapDown  = input.color(color.green,"Gap Down - Low Line Color")
+// =============================================================================
+// Fire Strategy
+// =============================================================================
+// Identifies high-probability intraday setups based on overnight gap behavior.
+//
+// Logic
+// ─────
+//   Gap Up  – when the market opens above the previous day's high, it waits
+//              for the first red (bearish) candle. That candle's high and low
+//              are marked with extend-right lines and a shaded red box,
+//              representing a supply zone to watch for reversal or
+//              continuation trades.
+//
+//   Gap Down – when the market opens below the previous day's low, it waits
+//              for the first green (bullish) candle. That candle's high and
+//              low are marked with extend-right lines and a shaded green box,
+//              representing a demand zone.
+//
+// All levels reset at the start of each new trading day.
+// A built-in anchored VWAP is included as a directional bias filter.
+// =============================================================================
 
-lineWidth  = input.int(2, "Line Width", minval=1, maxval=5)
-styleOpt   = input.string("Solid", "Line Style", options=["Solid","Dashed","Dotted"])
-showLines  = input.bool(true,  "Show Lines")
+indicator('Fire Strategy', overlay = true, max_lines_count = 100)
 
-// Map line style
+// ═══════════════════════════════════════════════════════════════════════════════
+// INPUTS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+GRP_LINES = 'First Candle Levels'
+GRP_VWAP  = 'VWAP Settings'
+
+// ── Line appearance ───────────────────────────────────────────────────────────
+showLines        = input.bool(true,         'Show Lines',            group = GRP_LINES)
+lineWidth        = input.int(2,             'Line Width',            group = GRP_LINES, minval = 1, maxval = 5)
+styleOpt         = input.string('Solid',    'Line Style',            group = GRP_LINES, options = ['Solid', 'Dashed', 'Dotted'])
+
+// Gap Up uses red tones (bearish first candle = potential supply zone).
+highColorGapUp   = input.color(color.red,   'Gap Up — High Color',   group = GRP_LINES)
+lowColorGapUp    = input.color(color.red,   'Gap Up — Low Color',    group = GRP_LINES)
+
+// Gap Down uses green tones (bullish first candle = potential demand zone).
+highColorGapDown = input.color(color.green, 'Gap Down — High Color', group = GRP_LINES)
+lowColorGapDown  = input.color(color.green, 'Gap Down — Low Color',  group = GRP_LINES)
+
+// ── VWAP ──────────────────────────────────────────────────────────────────────
+hideonDWM  = input.bool(false,       'Hide VWAP on 1D or Above', group = GRP_VWAP, display = display.data_window)
+var anchor = input.string('Session', 'Anchor Period',             group = GRP_VWAP,
+     options = ['Session', 'Week', 'Month', 'Quarter', 'Year', 'Decade', 'Century', 'Earnings', 'Dividends', 'Splits'])
+vwapSrc    = input.source(hlc3,      'Source',                    group = GRP_VWAP, display = display.data_window)
+vwapOffset = input.int(0,            'Offset',                    group = GRP_VWAP, minval = 0, display = display.data_window)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// Convert the style input string to a Pine line style constant.
 lineStyle = switch styleOpt
-    "Solid"  => line.style_solid
-    "Dashed" => line.style_dashed
-    => line.style_dotted
+    'Solid'  => line.style_solid
+    'Dashed' => line.style_dashed
+    =>          line.style_dotted
 
-// ─── State ───
-var float candleHigh = na
-var float candleLow  = na
-var line hiLine = na
-var line loLine = na
-var string scenario = na   // "GapUp" or "GapDown"
+// ═══════════════════════════════════════════════════════════════════════════════
+// STATE
+// Persistent refs so we can delete the previous day's drawings on each reset.
+// ═══════════════════════════════════════════════════════════════════════════════
 
-// ─── Detect New Day ───
-newDay = ta.change(time("D")) != 0
+var float  candleHigh = na
+var float  candleLow  = na
+var line   hiLine     = na
+var line   loLine     = na
+var box    rangeBox   = na
+var string scenario   = na  // "GapUp" | "GapDown" | na (no gap)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// NEW DAY — RESET AND CLASSIFY
+// ═══════════════════════════════════════════════════════════════════════════════
+
+newDay = ta.change(time('D')) != 0
 
 if newDay
+    // Clear first-candle state from the previous session.
     candleHigh := na
     candleLow  := na
     scenario   := na
-    // delete old lines
-    if not na(hiLine)
-        line.delete(hiLine)
-        hiLine := na
-    if not na(loLine)
-        line.delete(loLine)
-        loLine := na
-    
-    // check gap-up or gap-down
+
+    // Remove previous day's drawings so they don't accumulate.
+    line.delete(hiLine)
+    line.delete(loLine)
+    box.delete(rangeBox)
+    hiLine   := na
+    loLine   := na
+    rangeBox := na
+
+    // Classify the gap using the previous day's confirmed high/low.
+    // high[1]/low[1] on the first bar of a new day refers to the last bar
+    // of the previous session, giving us the exact prior range boundary.
     prevHigh = ta.highest(high[1], 1)
-    prevLow  = ta.lowest(low[1], 1)
+    prevLow  = ta.lowest(low[1],  1)
 
     if open > prevHigh
-        scenario := "GapUp"
+        scenario := 'GapUp'    // opened above prev high → look for first red candle
     else if open < prevLow
-        scenario := "GapDown"
+        scenario := 'GapDown'  // opened below prev low  → look for first green candle
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// FIRST CANDLE DETECTION
+// Once the qualifying candle closes, levels are locked for the rest of the day.
+// na(candleHigh) ensures we only capture the very first qualifying candle.
+// ═══════════════════════════════════════════════════════════════════════════════
 
-// ─── First Candle Detection ───
-// Gap Up → First Red Candle
 if showLines
-    if scenario == "GapUp" and na(candleHigh) and close < open
+    if scenario == 'GapUp' and na(candleHigh) and close < open
+        // First red candle after a gap up — mark the supply zone.
         candleHigh := high
         candleLow  := low
-        hiLine := line.new(bar_index, candleHigh, bar_index+1, candleHigh,xloc=xloc.bar_index, extend=extend.right,color=highColorGapUp, style=lineStyle, width=lineWidth)
-        loLine := line.new(bar_index, candleLow, bar_index+1, candleLow,xloc=xloc.bar_index, extend=extend.right,color=lowColorGapUp, style=lineStyle, width=lineWidth)
+        hiLine   := line.new(bar_index, candleHigh, bar_index + 1, candleHigh,
+             xloc = xloc.bar_index, extend = extend.right,
+             color = highColorGapUp, style = lineStyle, width = lineWidth)
+        loLine   := line.new(bar_index, candleLow,  bar_index + 1, candleLow,
+             xloc = xloc.bar_index, extend = extend.right,
+             color = lowColorGapUp,  style = lineStyle, width = lineWidth)
+        rangeBox := box.new(bar_index, candleHigh, bar_index + 1, candleLow,
+             xloc = xloc.bar_index, extend = extend.right,
+             bgcolor      = color.new(color.red,   85),
+             border_color = color.new(color.red,  100))
 
-// Gap Down → First Green Candle
-if showLines
-    if scenario == "GapDown" and na(candleHigh) and close > open
+    else if scenario == 'GapDown' and na(candleHigh) and close > open
+        // First green candle after a gap down — mark the demand zone.
         candleHigh := high
         candleLow  := low
-        hiLine := line.new(bar_index, candleHigh, bar_index+1, candleHigh,xloc=xloc.bar_index, extend=extend.right,color=highColorGapDown, style=lineStyle, width=lineWidth)
-        loLine := line.new(bar_index, candleLow, bar_index+1, candleLow,xloc=xloc.bar_index, extend=extend.right,color=lowColorGapDown, style=lineStyle, width=lineWidth)
+        hiLine   := line.new(bar_index, candleHigh, bar_index + 1, candleHigh,
+             xloc = xloc.bar_index, extend = extend.right,
+             color = highColorGapDown, style = lineStyle, width = lineWidth)
+        loLine   := line.new(bar_index, candleLow,  bar_index + 1, candleLow,
+             xloc = xloc.bar_index, extend = extend.right,
+             color = lowColorGapDown,  style = lineStyle, width = lineWidth)
+        rangeBox := box.new(bar_index, candleHigh, bar_index + 1, candleLow,
+             xloc = xloc.bar_index, extend = extend.right,
+             bgcolor      = color.new(color.green,  85),
+             border_color = color.new(color.green, 100))
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// VWAP
+// Anchored VWAP resets on the chosen period boundary. Used as a bias filter —
+// price above VWAP favors longs; below favors shorts.
+// ═══════════════════════════════════════════════════════════════════════════════
 
+// Guard against instruments with no volume data.
+if barstate.islast and ta.cum(volume) == 0
+    runtime.error('No volume is provided by the data vendor.')
 
+// Fetch corporate-action data upfront so the switch below stays readable.
+new_earnings  = request.earnings( syminfo.tickerid, earnings.actual,       barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol = true)
+new_dividends = request.dividends(syminfo.tickerid, dividends.gross,        barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol = true)
+new_split     = request.splits(   syminfo.tickerid, splits.denominator,     barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol = true)
 
-// VWap
-hideonDWM = input(false, title="Hide VWAP on 1D or Above", group="VWAP Settings", display = display.data_window)
-var anchor = input.string(defval = "Session", title="Anchor Period",
- options=["Session", "Week", "Month", "Quarter", "Year", "Decade", "Century", "Earnings", "Dividends", "Splits"], group="VWAP Settings")
-src = input(title = "Source", defval = hlc3, group="VWAP Settings", display = display.data_window)
-offset = input.int(0, title="Offset", group="VWAP Settings", minval=0, display = display.data_window)
-
-
-cumVolume = ta.cum(volume)
-if barstate.islast and cumVolume == 0
-    runtime.error("No volume is provided by the data vendor.")
-
-new_earnings = request.earnings(syminfo.tickerid, earnings.actual, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol=true)
-new_dividends = request.dividends(syminfo.tickerid, dividends.gross, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol=true)
-new_split = request.splits(syminfo.tickerid, splits.denominator, barmerge.gaps_on, barmerge.lookahead_on, ignore_invalid_symbol=true)
-
+// Determine the reset bar for the chosen anchor period.
 isNewPeriod = switch anchor
-	"Earnings"  => not na(new_earnings)
-	"Dividends" => not na(new_dividends)
-	"Splits"    => not na(new_split)
-	"Session"   => timeframe.change("D")
-	"Week"      => timeframe.change("W")
-	"Month"     => timeframe.change("M")
-	"Quarter"   => timeframe.change("3M")
-	"Year"      => timeframe.change("12M")
-	"Decade"    => timeframe.change("12M") and year % 10 == 0
-	"Century"   => timeframe.change("12M") and year % 100 == 0
-	=> false
+    'Earnings'  => not na(new_earnings)
+    'Dividends' => not na(new_dividends)
+    'Splits'    => not na(new_split)
+    'Session'   => timeframe.change('D')
+    'Week'      => timeframe.change('W')
+    'Month'     => timeframe.change('M')
+    'Quarter'   => timeframe.change('3M')
+    'Year'      => timeframe.change('12M')
+    'Decade'    => timeframe.change('12M') and year % 10  == 0
+    'Century'   => timeframe.change('12M') and year % 100 == 0
+    => false
 
-isEsdAnchor = anchor == "Earnings" or anchor == "Dividends" or anchor == "Splits"
-if na(src[1]) and not isEsdAnchor
-	isNewPeriod := true
+// Force a reset on the first bar when there is no prior source value —
+// relevant for ESD anchors where the first event may not exist yet.
+isEsdAnchor = anchor == 'Earnings' or anchor == 'Dividends' or anchor == 'Splits'
+if na(vwapSrc[1]) and not isEsdAnchor
+    isNewPeriod := true
 
 float vwapValue = na
-
 if not (hideonDWM and timeframe.isdwm)
-    [_vwap, _stdevUpper, _] = ta.vwap(src, isNewPeriod, 1)
-	vwapValue := _vwap
+    [_vwap, _, _] = ta.vwap(vwapSrc, isNewPeriod, 1)
+    vwapValue    := _vwap
 
-plot(vwapValue, title = "VWAP", color = #2962FF, offset = offset)
+// ═══════════════════════════════════════════════════════════════════════════════
+// PLOTS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+plot(vwapValue, 'VWAP', color = #2962FF, linewidth = 2, offset = vwapOffset)
