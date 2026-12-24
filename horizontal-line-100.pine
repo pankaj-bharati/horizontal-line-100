@@ -1,0 +1,399 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// ©infotopankaj
+//@version=6
+
+// ── max_labels_count added to support label drawing alongside lines ──
+indicator('Horizontal Lines 80/20', overlay = true, max_lines_count = 500, max_labels_count = 500)
+
+toadd = 0.
+incval = 0.
+background = 0.
+line1 = 0.
+line2 = 0.
+
+incval        := input.int(title = 'Line Difference',    defval = 100)
+showLines      = input.bool(true,  'Show Lines')
+numOfLines     = input.int(title = 'Number of Lines',    defval = 5)
+roundOfPrice   = math.floor(close) - math.floor(close) % incval
+selectedprice  = roundOfPrice
+selectedprice2 = roundOfPrice + (incval / 2)
+
+marginValue       = input.int(title = 'Up/Down Value',       defval = 20)
+lineWidth         = input.int(title = 'Line width',           defval = 2)
+marginLineWidth   = input.int(title = 'Margin Line Width',    defval = 1)
+midLineWidth      = input.int(title = 'Mid Line Width',       defval = 1)
+colour            = input.color(color.new(#673AB7, 0),  'Line Colour')
+marginLineColor   = input.color(color.new(color.orange, 0), 'Margin Line Colour')
+marginLineMiddleColor = input.color(color.new(#26C6DA, 0), 'Margin Mid Line Colour')
+
+midLine = input.bool(true, 'Show Mid Line')
+line80  = input.bool(true, 'Show 80 Line')
+line20  = input.bool(true, 'Show 20 Line')
+
+// ── Label controls ──────────────────────────────────────────────────────────
+showLabels   = input.bool(true,  'Show Labels')
+labelOffset  = input.int(title = 'Label Offset', defval = 10)
+// ───────────────────────────────────────────────────────────────────────────
+
+toadd := incval
+n = bar_index
+
+// ── Persistent label arrays for horizontal lines ─────────────────────────────
+// Stored with var so we can delete old labels before recreating them each
+// barstate.islast tick, preventing duplicates from stacking up over time.
+var label[] mainAboveLabels = array.new<label>()
+var label[] mainBelowLabels = array.new<label>()
+var label[] midAboveLabels  = array.new<label>()
+var label[] midBelowLabels  = array.new<label>()
+// ─────────────────────────────────────────────────────────────────────────────
+
+if barstate.islast
+    // ── Delete all previously drawn horizontal-line labels ───────────────────
+    for lbl in mainAboveLabels
+        label.delete(lbl)
+    for lbl in mainBelowLabels
+        label.delete(lbl)
+    for lbl in midAboveLabels
+        label.delete(lbl)
+    for lbl in midBelowLabels
+        label.delete(lbl)
+    array.clear(mainAboveLabels)
+    array.clear(mainBelowLabels)
+    array.clear(midAboveLabels)
+    array.clear(midBelowLabels)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    if showLines
+        for i = 0 to numOfLines by 1
+            // ── Price levels for this iteration ──
+            float mainAbove = selectedprice  + toadd * i
+            float mainBelow = selectedprice  - toadd * i
+            float mid2Above = selectedprice2 + toadd * i
+            float mid2Below = selectedprice2 - toadd * i
+
+            // ── Main lines (above & below) ──
+            line.new(n[1], mainAbove, n, mainAbove, extend = extend.both, color = colour, width = lineWidth)
+            line.new(n[1], mainBelow, n, mainBelow, extend = extend.both, color = colour, width = lineWidth)
+
+            // ── Labels for main lines ─────────────────────────────────────────
+            if showLabels
+                array.push(mainAboveLabels,
+                     label.new(n + labelOffset, mainAbove,
+                          text      = str.tostring(mainAbove, format.mintick),
+                          xloc      = xloc.bar_index,
+                          yloc      = yloc.price,
+                          color     = colour,
+                          style     = label.style_label_left,
+                          textcolor = color.white,
+                          size      = size.small))
+                // Skip duplicate label when above == below (i == 0, centre line)
+                if mainAbove != mainBelow
+                    array.push(mainBelowLabels,
+                         label.new(n + labelOffset, mainBelow,
+                              text      = str.tostring(mainBelow, format.mintick),
+                              xloc      = xloc.bar_index,
+                              yloc      = yloc.price,
+                              color     = colour,
+                              style     = label.style_label_left,
+                              textcolor = color.white,
+                              size      = size.small))
+            // ─────────────────────────────────────────────────────────────────
+
+            // ── 80 margin lines (above & below) ──
+            if line80
+                line.new(n[1], mainAbove - marginValue, n, mainAbove - marginValue, extend = extend.both, color = marginLineColor, width = marginLineWidth)
+                line.new(n[1], mainBelow - marginValue, n, mainBelow - marginValue, extend = extend.both, color = marginLineColor, width = marginLineWidth)
+
+            // ── 20 margin lines (above & below) ──
+            if line20
+                line.new(n[1], mainAbove + marginValue, n, mainAbove + marginValue, extend = extend.both, color = marginLineColor, width = marginLineWidth)
+                line.new(n[1], mainBelow + marginValue, n, mainBelow + marginValue, extend = extend.both, color = marginLineColor, width = marginLineWidth)
+
+            // ── Mid lines (above & below) + labels ──
+            if midLine
+                line.new(n[1], mid2Above, n, mid2Above, extend = extend.both, color = marginLineMiddleColor, width = midLineWidth)
+                line.new(n[1], mid2Below, n, mid2Below, extend = extend.both, color = marginLineMiddleColor, width = midLineWidth)
+
+                // ── Labels for mid lines ──────────────────────────────────────
+                if showLabels
+                    array.push(midAboveLabels,
+                         label.new(n + labelOffset, mid2Above,
+                              text      = str.tostring(mid2Above, format.mintick),
+                              xloc      = xloc.bar_index,
+                              yloc      = yloc.price,
+                              color     = marginLineMiddleColor,
+                              style     = label.style_label_left,
+                              textcolor = color.white,
+                              size      = size.small))
+                    if mid2Above != mid2Below
+                        array.push(midBelowLabels,
+                             label.new(n + labelOffset, mid2Below,
+                                  text      = str.tostring(mid2Below, format.mintick),
+                                  xloc      = xloc.bar_index,
+                                  yloc      = yloc.price,
+                                  color     = marginLineMiddleColor,
+                                  style     = label.style_label_left,
+                                  textcolor = color.white,
+                                  size      = size.small))
+                // ─────────────────────────────────────────────────────────────
+
+
+// ─── Daily OHLC settings ────────────────────────────────────────────────────
+showOpen  = input.bool(false, 'Show Daily Open Line')
+showClose = input.bool(false, 'Show Daily Close Line')
+showHigh  = input.bool(false, 'Show Daily High Line')
+showLow   = input.bool(false, 'Show Daily Low Line')
+
+// ─── Get daily timeframe values (previous day) ──────────────────────────────
+dailyOpen  = request.security(syminfo.tickerid, 'D', open[1])
+dailyClose = request.security(syminfo.tickerid, 'D', close[1])
+dailyHigh  = request.security(syminfo.tickerid, 'D', high[1])
+dailyLow   = request.security(syminfo.tickerid, 'D', low[1])
+
+// ─── Persistent line & label references ─────────────────────────────────────
+var line  openLine   = na
+var line  closeLine  = na
+var line  highLine   = na
+var line  lowLine    = na
+
+var label openLabel  = na
+var label closeLabel = na
+var label highLabel  = na
+var label lowLabel   = na
+// ─────────────────────────────────────────────────────────────────────────────
+
+if barstate.islast
+    // Delete stale lines and labels so they don't stack up
+    line.delete(openLine)
+    line.delete(closeLine)
+    line.delete(highLine)
+    line.delete(lowLine)
+
+    label.delete(openLabel)
+    label.delete(closeLabel)
+    label.delete(highLabel)
+    label.delete(lowLabel)
+
+    // ── Daily Open ───────────────────────────────────────────────────────────
+    if showOpen
+        openLine  := line.new(x1 = bar_index - 500, y1 = dailyOpen, x2 = bar_index, y2 = dailyOpen, extend = extend.right, color = color.green, width = 2)
+        if showLabels
+            openLabel := label.new(bar_index, dailyOpen,
+                 text      = str.tostring(dailyOpen, format.mintick) + ' D-Open',
+                 xloc      = xloc.bar_index,
+                 yloc      = yloc.price,
+                 color     = color.green,
+                 style     = label.style_label_left,
+                 textcolor = color.white,
+                 size      = size.small)
+
+    // ── Daily Close ──────────────────────────────────────────────────────────
+    if showClose
+        closeLine  := line.new(x1 = bar_index - 500, y1 = dailyClose, x2 = bar_index, y2 = dailyClose, extend = extend.right, color = color.red, width = 2)
+        if showLabels
+            closeLabel := label.new(bar_index, dailyClose,
+                 text      = str.tostring(dailyClose, format.mintick) + ' D-Close',
+                 xloc      = xloc.bar_index,
+                 yloc      = yloc.price,
+                 color     = color.red,
+                 style     = label.style_label_left,
+                 textcolor = color.white,
+                 size      = size.small)
+
+    // ── Daily High ───────────────────────────────────────────────────────────
+    if showHigh
+        highLine  := line.new(x1 = bar_index - 500, y1 = dailyHigh, x2 = bar_index, y2 = dailyHigh, extend = extend.right, color = color.maroon, width = 2)
+        if showLabels
+            highLabel := label.new(bar_index, dailyHigh,
+                 text      = str.tostring(dailyHigh, format.mintick) + ' D-High',
+                 xloc      = xloc.bar_index,
+                 yloc      = yloc.price,
+                 color     = color.maroon,
+                 style     = label.style_label_left,
+                 textcolor = color.white,
+                 size      = size.small)
+
+    // ── Daily Low ────────────────────────────────────────────────────────────
+    if showLow
+        lowLine  := line.new(x1 = bar_index - 500, y1 = dailyLow, x2 = bar_index, y2 = dailyLow, extend = extend.right, color = color.maroon, width = 2)
+        if showLabels
+            lowLabel := label.new(bar_index, dailyLow,
+                 text      = str.tostring(dailyLow, format.mintick) + ' D-Low',
+                 xloc      = xloc.bar_index,
+                 yloc      = yloc.price,
+                 color     = color.maroon,
+                 style     = label.style_label_left,
+                 textcolor = color.white,
+                 size      = size.small)
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 1 — INPUTS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+GRP_BOX    = 'Prev Day Range Box'
+GRP_LABELS = 'Labels'
+
+// ── Box styling ──────────────────────────────────────────────────────────────
+showBox     = input.bool(true,  'Show Box',                   group = GRP_BOX)
+fillColor   = input.color(color.rgb(255, 0, 0, 95), 'Fill Color',   group = GRP_BOX)
+showBorder  = input.bool(true,  'Show Border',                group = GRP_BOX)
+borderColor = input.color(color.rgb(255, 0, 0), 'Border Color', group = GRP_BOX)
+borderWidth = input.int(1,      'Border Width',               group = GRP_BOX, minval = 1, maxval = 4)
+labelColor  = input.color(color.rgb(255, 0, 0), 'Label Color', group = GRP_LABELS)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 2 — DATA
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ── Previous day OHLC from request.security ───────────────────────────────────
+// [1] offset on all fields → confirmed closed previous-day values.
+// lookahead_on ensures the value is available on the first intrabar tick of
+// the new session (no one-bar delay on lower timeframes).
+//
+// prevDayHigh / prevDayLow  — fixed once the day closes, never repaint.
+// prevDayStart              — timestamp of the previous day's opening bar
+//                             (becomes the left edge of the box).
+// prevDayEnd                — timestamp of the previous day's closing bar
+//                             (becomes the right edge so the box spans the
+//                              exact session width, then extend.right keeps
+//                              it visible going forward).
+prevDayHigh  = request.security(syminfo.tickerid, 'D', high[1],  lookahead = barmerge.lookahead_on)
+prevDayLow   = request.security(syminfo.tickerid, 'D', low[1],   lookahead = barmerge.lookahead_on)
+prevDayStart = request.security(syminfo.tickerid, 'D', time[1],  lookahead = barmerge.lookahead_on)
+
+// ── New-day detection ─────────────────────────────────────────────────────────
+// timeframe.change('D') fires true on the very first bar of a new daily
+// session, on any chart timeframe (1m, 5m, 1H, Daily, Weekly…).
+// This is the trigger to rebuild the box with the newly confirmed prev-day data.
+isNewDay = timeframe.change('D')
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 3 — FUNCTION: drawPrevDayRangeBox
+//
+// Manages the full lifecycle of the previous-day range box:
+//
+//   • HIDDEN   : box and labels are deleted; state reset to na.
+//   • NEW DAY  : previous box deleted; fresh box + labels built from the
+//                newly confirmed prev-day high/low/start values.
+//   • SAME DAY : values are fixed (prev day is closed) so only styling and
+//                label x-positions are refreshed — top/bottom never change.
+//
+// Box geometry:
+//   left  = prevDayStart  (session-open timestamp, xloc.bar_time)
+//   right = last_bar_time (updated each bar) + extend.right
+//   → The box spans the prev-day session width and extends to the chart edge.
+//
+// Parameters:
+//   pdHigh     – previous day's confirmed high
+//   pdLow      – previous day's confirmed low
+//   startTime  – timestamp of the previous day's opening bar
+//   newDay     – true on the first bar of each new session
+//   show       – master visibility toggle
+//   boxFill    – fill color (include desired transparency via color.new)
+//   boxBorder  – border color
+//   doBorder   – false → border rendered fully transparent
+//   doLabels   – true → PDH / PDL price labels drawn at the right edge
+//   lblColor   – label background color
+// ═══════════════════════════════════════════════════════════════════════════════
+drawPrevDayRangeBox(
+         float  pdHigh,    float  pdLow,    int   startTime,
+         bool   newDay,    bool   show,
+         color  boxFill,   color  boxBorder,
+         bool   doBorder,  bool   doLabels,  color lblColor) =>
+
+    // ── Single persistent instance — created once per session ─────────────────
+    var box   rangeBox  = na
+    var label highLabel = na
+    var label lowLabel  = na
+
+    // Resolve border: fully transparent when hidden so we don't branch
+    // repeatedly inside set_border_color calls below.
+    effectiveBorder = doBorder ? boxBorder : color.new(boxBorder, 100)
+
+    // ── CASE 1: Box toggled off ───────────────────────────────────────────────
+    if not show
+        box.delete(rangeBox)
+        label.delete(highLabel)
+        label.delete(lowLabel)
+        rangeBox  := na
+        highLabel := na
+        lowLabel  := na
+        false  // sentinel — all three branches must return the same type
+
+    // ── CASE 2: New session detected (or first run of the script) ────────────
+    // prev-day values are now confirmed and fixed for this entire session.
+    // Delete the old box and build a fresh one from scratch.
+    else if newDay or na(rangeBox)
+        box.delete(rangeBox)
+        label.delete(highLabel)
+        label.delete(lowLabel)
+
+        // Left edge pinned to the prev-day session-open timestamp.
+        // xloc.bar_time makes the anchor timeframe-independent — no bar-index
+        // arithmetic needed regardless of what chart TF the user is on.
+        rangeBox := box.new(
+             left         = startTime,
+             top          = pdHigh,
+             right        = last_bar_time,
+             bottom       = pdLow,
+             xloc         = xloc.bar_time,
+             extend       = extend.right,   // always visible at the right edge
+             bgcolor      = boxFill,
+             border_color = effectiveBorder,
+             border_width = borderWidth)
+
+        // Ternary ensures both arms return the same type (label | na),
+        // preventing a CE10235 implicit return-type mismatch.
+        highLabel := doLabels ? label.new(
+             x         = last_bar_time,
+             y         = pdHigh,
+             text      = str.tostring(pdHigh, format.mintick) + '  PDH',
+             xloc      = xloc.bar_time,
+             yloc      = yloc.price,
+             color     = lblColor,
+             style     = label.style_label_left,
+             textcolor = color.white,
+             size      = size.small) : na
+
+        lowLabel := doLabels ? label.new(
+             x         = last_bar_time,
+             y         = pdLow,
+             text      = str.tostring(pdLow, format.mintick) + '  PDL',
+             xloc      = xloc.bar_time,
+             yloc      = yloc.price,
+             color     = lblColor,
+             style     = label.style_label_left,
+             textcolor = color.white,
+             size      = size.small) : na
+        false  // sentinel
+
+    // ── CASE 3: Same session — prev-day values are fixed, refresh display ─────
+    // top/bottom never change (prev day is closed), so we only need to:
+    //   • keep styling in sync with any live input changes
+    //   • nudge the right edge and label x to follow the latest bar
+    else
+        // Re-pin right edge so extend.right always originates from the
+        // latest confirmed bar rather than a stale historical position.
+        box.set_right(rangeBox,        last_bar_time)
+        box.set_bgcolor(rangeBox,      boxFill)
+        box.set_border_color(rangeBox, effectiveBorder)
+        box.set_border_width(rangeBox, borderWidth)
+
+        // Nudge labels to track the right edge of the chart.
+        if doLabels and not na(highLabel)
+            label.set_x(highLabel, last_bar_time)
+            label.set_x(lowLabel,  last_bar_time)
+        false  // sentinel — matches Case 1 and Case 2
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 4 — EXECUTION
+// One call per bar — the function self-manages all state internally.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+drawPrevDayRangeBox(
+     prevDayHigh, prevDayLow, int(prevDayStart),
+     isNewDay,
+     showBox,
+     fillColor,  borderColor,
+     showBorder, showLabels, labelColor)
